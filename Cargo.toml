@@ -5,6 +5,7 @@ edition = "2018"
 
 [dependencies]
 macroquad = "0.4"
+fontdue = "=0.9.3"
 
 # APK debug tetap dioptimalkan agar hasil tes FPS akurat
 [profile.dev]
