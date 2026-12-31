@@ -1,6 +1,6 @@
 [package]
 name = "hysels"
-version = "0.1.0"
+version = "0.2.1"
 edition = "2018"
 
 [dependencies]
@@ -20,3 +20,9 @@ icon = "@mipmap/ic_launcher"
 fullscreen = true
 activity_attributes = { "android:screenOrientation" = "sensorLandscape" }
 label = "HyselS"
+
+[[package.metadata.android.permission]]
+name = "android.permission.READ_EXTERNAL_STORAGE"
+
+[[package.metadata.android.permission]]
+name = "android.permission.READ_MEDIA_IMAGES"
