@@ -4,7 +4,7 @@ const DATA: &str = "/data/data/rust.hysels/files";
 const IMPOR: &str = "/storage/emulated/0/Pictures/HyselS";
 const MODE: [&str; 3] = ["Diam", "Jalan", "Pantul"];
 const WARNA: [Color; 5] = [WHITE, YELLOW, RED, GREEN, SKYBLUE];
-const JUDUL: [&str; 4] = ["Objek", "Properti", "Setelan", "Gambar"];
+const JUDUL: [&str; 4] = ["Hierarki", "Inspektor", "Setelan", "Gambar"];
 
 #[derive(Clone, Copy)]
 struct Objek { x: f32, y: f32, ukuran: f32, vx: f32, vy: f32, mode: usize, warna: usize, gbr: u64 }
@@ -94,15 +94,24 @@ fn muat(s: &mut Setelan, j: &mut [Jendela], daftar: &mut Vec<Objek>) {
     }
 }
 
+thread_local!(static TEKS: std::cell::RefCell<Vec<(String, f32, f32, f32)>> = Default::default());
+
+// Menggambar semua teks yang tertunda, supaya kotak dan teks tidak selang-seling
+fn tulis() {
+    TEKS.with(|t| for (teks, x, y, f) in t.borrow_mut().drain(..) {
+        draw_text(&teks, x, y, f, Color::new(0.88, 0.88, 0.88, 1.0));
+    });
+}
+
 // Tombol sentuh. klik = None berarti sentuhan bukan untuk tombol ini
 fn tombol(r: Rect, teks: &str, aktif: bool, klik: Option<Vec2>) -> bool {
-    let latar = if aktif { Color::new(0.95, 0.55, 0.15, 1.0) } else { Color::new(0.22, 0.23, 0.27, 1.0) };
+    let latar = if aktif { Color::new(0.24, 0.45, 0.71, 1.0) } else { Color::new(0.25, 0.25, 0.26, 1.0) };
     draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, latar);
     let mut f = r.h * 0.5;
     let lebar = measure_text(teks, None, f as u16, 1.0).width;
     if lebar > r.w - 6.0 { f *= ((r.w - 6.0) / lebar).max(0.1); }
     let m = measure_text(teks, None, f as u16, 1.0);
-    draw_text(teks, r.x + (r.w - m.width) / 2.0, r.y + r.h / 2.0 + f * 0.3, f, WHITE);
+    TEKS.with(|t| t.borrow_mut().push((teks.to_string(), r.x + (r.w - m.width) / 2.0, r.y + r.h / 2.0 + f * 0.3, f)));
     klik.map_or(false, |p| r.contains(p))
 }
 
@@ -177,7 +186,7 @@ async fn main() {
         let sentuh: Vec2 = mouse_position().into();
         let mut klik = if is_mouse_button_pressed(MouseButton::Left) { Some(sentuh) } else { None };
         let dt = get_frame_time().min(0.05);
-        clear_background(Color::new(0.12, 0.13, 0.16, 1.0));
+        clear_background(Color::new(0.15, 0.16, 0.18, 1.0));
 
         if let Some(game) = main_game.as_mut() {
             if klik.map_or(false, |p| p.y > a.y + u) {
@@ -206,6 +215,7 @@ async fn main() {
             draw_text(&format!("Objek: {}", game.len()), a.x + u * 0.2, a.y + u * 0.7, u * 0.5, WHITE);
             if s.fps { ukur_fps(awal, &mut rata, a.x + u * 0.2, a.y + a.h - 10.0, u * 0.45); }
             if tombol(Rect::new(a.x + a.w - u * 2.0, a.y, u * 2.0, u), "Stop", true, klik) { main_game = None; antre = 0; }
+            tulis();
             next_frame().await;
             continue;
         }
@@ -218,6 +228,8 @@ async fn main() {
             let mut y = geser.y.rem_euclid(k);
             while y < h { draw_line(0.0, y, w, y, 1.0, garis); y += k; }
         }
+        draw_line(0.0, geser.y, w, geser.y, 2.0, Color::new(0.8, 0.3, 0.3, 0.6));
+        draw_line(geser.x, 0.0, geser.x, h, 2.0, Color::new(0.4, 0.75, 0.3, 0.6));
         for (i, o) in daftar.iter().enumerate() {
             let p = vec2(o.x, o.y) * zoom + geser;
             gambar(o, p, zoom, &bank);
@@ -289,14 +301,14 @@ async fn main() {
                     }
                 }
             }
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.16, 0.17, 0.2, 1.0));
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.18, 0.18, 0.19, 0.97));
             let b = u * 0.9;
             let judul = Rect::new(r.x, r.y, r.w - b * 2.0, u);
             tombol(judul, JUDUL[i], true, None);
             if k.map_or(false, |p| judul.contains(p)) { seret = Some(Seret::Pindah(i)); lama = sentuh; }
             if tombol(Rect::new(r.x + r.w - b * 2.0, r.y, b, u), "_", false, k) { jendela[i].kecil = !jendela[i].kecil; }
             if tombol(Rect::new(r.x + r.w - b, r.y, b, u), "X", false, k) { jendela[i].buka = false; }
-            if jendela[i].kecil { continue; }
+            if jendela[i].kecil { tulis(); continue; }
 
             let muat_baris = (((r.h - u) / u) as usize).max(1);
             let perlu_gulir = isi.len() > muat_baris;
@@ -321,6 +333,8 @@ async fn main() {
             let sudut = Rect::new(r.x + r.w - u * 0.6, r.y + r.h - u * 0.6, u * 0.6, u * 0.6);
             draw_triangle(vec2(sudut.x, r.y + r.h), vec2(r.x + r.w, r.y + r.h), vec2(r.x + r.w, sudut.y), GRAY);
             if aksi.is_none() && k.map_or(false, |p| sudut.contains(p)) { seret = Some(Seret::Ukur(i)); lama = sentuh; }
+
+            tulis();
 
             if let Some((c, arah)) = aksi {
                 match i {
@@ -404,11 +418,14 @@ async fn main() {
         }
 
         // Toolbar, urutan dari kanan
-        let nama = ["Play", "+ Objek", "Salin", "Hapus", "Simpan", "Zoom +", "Zoom -", "Gambar", "Objek", "Properti", "Setelan"];
+        let nama = ["Play", "+ Objek", "Salin", "Hapus", "Simpan", "Zoom +", "Zoom -", "Gambar", "Hierarki", "Inspektor", "Setelan"];
         let lebar = (u * 2.2).min(a.w / nama.len() as f32);
+        draw_rectangle(0.0, 0.0, w, a.y + u, Color::new(0.12, 0.12, 0.13, 1.0));
         for (n, t) in nama.iter().enumerate() {
             let r = Rect::new(a.x + a.w - lebar * (n + 1) as f32, a.y, lebar, u);
-            if !tombol(r, t, n == 0, klik) { continue; }
+            let ditekan = tombol(r, t, false, klik);
+            if n == 0 { draw_rectangle(r.x + 4.0, r.y + r.h - 6.0, r.w - 8.0, 4.0, GREEN); }
+            if !ditekan { continue; }
             match n {
                 0 => {
                     peluru = pilih.and_then(|p| daftar.get(p)).map_or(0, |o| o.gbr);
@@ -442,8 +459,13 @@ async fn main() {
             }
         }
 
+        tulis();
+
         if get_time() < pesan_sampai { draw_text(&pesan, a.x + 10.0, a.y + u * 1.6, u * 0.5, GREEN); }
         if s.fps { ukur_fps(awal, &mut rata, a.x + 10.0, a.y + a.h - 10.0, u * 0.4); }
+        let versi = concat!("HyselS ", env!("CARGO_PKG_VERSION"));
+        let lv = measure_text(versi, None, (u * 0.35) as u16, 1.0).width;
+        draw_text(versi, a.x + a.w - lv - 10.0, a.y + a.h - 10.0, u * 0.35, GRAY);
         next_frame().await;
     }
 }
