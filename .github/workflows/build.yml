@@ -1,14 +1,41 @@
-name: Build APK HyselS
-on: [push, workflow_dispatch]
+name: Build and release HyselS APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Simpan kunci tanda tangan antar build
+        uses: actions/cache@v4
+        with:
+          path: kunci
+          key: hysels-kunci-v1
+
       - name: Build
-        run: docker run --rm -v "$PWD":/root/src -w /root/src notfl3/cargo-apk sh -c "rustup update stable && rustup default stable && rustup target add armv7-linux-androideabi aarch64-linux-android && cargo quad-apk build --release"
+        run: docker run --rm -v "$PWD":/root/src -v "$PWD/kunci":/root/.android -w /root/src notfl3/cargo-apk sh -c "rustup update stable && rustup default stable && rustup target add armv7-linux-androideabi aarch64-linux-android && cargo quad-apk build --release"
+
       - uses: actions/upload-artifact@v4
         with:
           name: HyselS-apk
           path: target/android-artifacts/release/apk/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.3.0" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "HyselS 0.3.0" \
+            --generate-notes \
+            --clobber \
+            target/android-artifacts/release/apk/*.apk
