@@ -37,5 +37,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "HyselS 0.3.0" \
             --generate-notes \
-            --clobber \
             target/android-artifacts/release/apk/*.apk
